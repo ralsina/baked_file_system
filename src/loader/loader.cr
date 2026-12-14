@@ -21,6 +21,8 @@ module BakedFileSystem
       files = Dir.glob(Path[root_path].to_posix.join("**", "*"))
         # Reject directories
         .reject { |path| File.directory?(path) }
+        # A fixed order: the order a directory is read in belongs to the filesystem
+        .sort!
 
       files.each do |path|
         io << "bake_file BakedFileSystem::BakedFile.new(\n"
@@ -38,6 +40,10 @@ module BakedFileSystem
               IO.copy file, encoder
             else
               Compress::Gzip::Writer.open(encoder) do |writer|
+                # No timestamp in the member's header (MTIME 0 = "not available", RFC 1952).
+                # The default is the time of the build, which made two builds of one source
+                # differ in every embedded file.
+                writer.header.modification_time = Time.unix(0)
                 IO.copy file, writer
               end
             end
